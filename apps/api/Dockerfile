@@ -9,11 +9,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# System dependencies
+# System dependencies. Debian DSA-6682-1 fixes the OpenSSL package family.
 RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         libpcre2-8-0=10.46-1~deb13u3 \
+    && for package in libssl3t64 openssl openssl-provider-legacy; do \
+        version="$(dpkg-query -W -f='${Version}' "$package")" \
+        && dpkg --compare-versions "$version" ge '3.5.10-1~deb13u1' \
+        || { echo "$package must be at least 3.5.10-1~deb13u1 (found: $version)" >&2; exit 1; }; \
+    done \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies in a cacheable layer.
