@@ -141,7 +141,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
   const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(null);
   const [documentError, setDocumentError] = useState<string | null>(null);
   const [sourcePreview, setSourcePreview] = useState<{
-    document_id: string; filename: string; chunk_id: number; text: string;
+    document_id: string; filename: string; chunk_id: number; citation: string; text: string;
   } | null>(null);
   const [sourcePreviewLoading, setSourcePreviewLoading] = useState(false);
   const [sourcePreviewError, setSourcePreviewError] = useState<string | null>(null);
@@ -149,6 +149,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const sourcePreviewRef = useRef<HTMLElement | null>(null);
   const initialLoadStartedRef = useRef(false);
   const messageLoadRequestRef = useRef(0);
 
@@ -166,13 +167,17 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
       const data = (await response.json()) as {
         document_id: string; filename: string; chunk_id: number; text: string;
       };
-      setSourcePreview(data);
+      setSourcePreview({ ...data, citation: source.citation });
     } catch (error) {
       setSourcePreviewError(error instanceof Error ? error.message : "Could not load source passage.");
     } finally {
       setSourcePreviewLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (sourcePreview) sourcePreviewRef.current?.focus();
+  }, [sourcePreview]);
 
   async function loadDocuments() {
     setDocumentsLoading(true);
@@ -680,7 +685,6 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
     (fileTypeFilter === "all" || item.filename.toLowerCase().endsWith("." + fileTypeFilter)),
   );
   const indexedChunks = documents.reduce((total, item) => total + item.chunks, 0);
-  const selectedDocument = documents.find((item) => item.document_id === selectedDocumentId);
   const evidenceSources = [...messages]
     .reverse()
     .find((message) => message.role === "assistant" && (message.sources?.length ?? 0) > 0)
@@ -699,8 +703,8 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
   return (
     <main className="lm-app">
       <aside className="lm-sidebar" aria-label="Main navigation">
-        <div className="lm-brand"><span className="lm-brand-symbol" aria-hidden="true">m.</span><span>LocalMind</span></div>
-        <div className="lm-workspace-select"><span className="lm-workspace-avatar">L</span><div><strong>Personal Workspace</strong><small>Private Knowledge Base</small></div></div>
+        <div className="lm-brand"><span className="lm-brand-symbol" aria-hidden="true">M<span>/</span></span>LocalMind</div>
+
         <div className="lm-nav-label">Workspace</div>
         <nav className="lm-navigation">
           <button type="button" className={activeView === "library" ? "lm-nav-link active" : "lm-nav-link"} aria-current={activeView === "library" ? "page" : undefined} onClick={() => setActiveView("library")}>
@@ -713,52 +717,52 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
             <span aria-hidden="true">▤</span> Conversations <small>{conversations.filter((item) => !item.is_archived).length}</small>
           </button>
         </nav>
-        <div className="lm-nav-label lm-quick-heading">Quick Actions</div>
-        <button type="button" className="lm-sidebar-action" onClick={openFilePicker} disabled={uploading}>+ Add Documents</button>
-        <button type="button" className="lm-sidebar-action muted" disabled={conversationControlsDisabled} onClick={() => void createConversation()}>+ New Research Thread</button>
-        <div className="lm-sidebar-bottom"><span className="lm-local-indicator" /> Local Workspace <small>Your Files Stay In Your Environment</small></div>
+        <div className="lm-nav-label lm-quick-heading">Quick actions</div>
+        <button type="button" className="lm-sidebar-action" onClick={openFilePicker} disabled={uploading}>+ Add documents</button>
+        <button type="button" className="lm-sidebar-action muted" disabled={conversationControlsDisabled} onClick={() => void createConversation()}>+ New conversation</button>
+        <div className="lm-sidebar-bottom"><span className="lm-local-indicator" /> Local workspace <small>Your files stay on this server</small></div>
       </aside>
 
       <section className="lm-main">
         <header className="lm-topbar">
           <div className="lm-breadcrumb">Workspace <span>/</span> <strong>{activeView === "library" ? "Documents" : activeView === "research" ? "Research" : "Conversations"}</strong></div>
-          <div className="lm-header-right"><span className="lm-topbar-privacy">● Private &amp; Local</span><button type="button" className="lm-signout" onClick={onLogout}>Sign Out</button></div>
+          <div className="lm-header-right"><button type="button" className="lm-signout" onClick={onLogout}>Sign out</button></div>
         </header>
         <div className="lm-content">
           {activeView === "library" && (
             <section className="lm-view lm-library" aria-label="Document library">
               <div className="lm-page-header">
-                <div><p className="lm-overline">Your Workspace / File Management</p><h1>Documents</h1><p>Keep Your Knowledge Organized, Searchable, And Ready To Explore.</p></div>
-                <button className="lm-primary-button" type="button" onClick={openFilePicker} disabled={uploading}>{uploading ? "Indexing..." : "+ Upload Documents"}</button>
+                <div><h1>Documents</h1><p>Manage the files LocalMind uses to answer questions</p></div>
+                <button className="lm-primary-button" type="button" onClick={openFilePicker} disabled={uploading}>{uploading ? "Indexing..." : "+ Upload a file"}</button>
               </div>
               <div className="lm-stats">
-                <div><span>Files In Your Library</span><strong>{documents.length}</strong><small>Supported Documents</small></div>
-                <div><span>Searchable Passages</span><strong>{indexedChunks}</strong><small>Indexed Chunks</small></div>
-                <div><span>Research Conversations</span><strong>{conversations.filter((item) => !item.is_archived).length}</strong><small>Saved Threads</small></div>
+                <div><span>Documents</span><strong>{documents.length}</strong></div>
+                <div><span>Indexed passages</span><strong>{indexedChunks}</strong></div>
+                <div><span>Active conversations</span><strong>{conversations.filter((item) => !item.is_archived).length}</strong></div>
               </div>
               <div className={"lm-upload-zone" + (dragActive ? " is-dragging" : "")} onDragOver={(event) => { event.preventDefault(); if (!uploading) setDragActive(true); }} onDragLeave={(event) => { event.preventDefault(); setDragActive(false); }} onDrop={(event) => { event.preventDefault(); setDragActive(false); if (!uploading && event.dataTransfer.files[0]) void uploadDocument(event.dataTransfer.files[0]); }}>
                 <div className="lm-upload-icon" aria-hidden="true">↑</div>
-                <div><strong>{dragActive ? "Release To Add Your Document" : "Drag And Drop Files Here"}</strong><p>PDF, Word, Markdown Or Text · Up To 10 MB Per File</p></div>
-                <button type="button" onClick={openFilePicker} disabled={uploading} className="lm-outline-button">{uploading ? "Indexing..." : "Browse Files"}</button>
+                <div><strong>{dragActive ? "Release to add this file" : "Drop a file here"}</strong><p>PDF, Word, Markdown or text · 10 MB per file</p></div>
+                <button type="button" onClick={openFilePicker} disabled={uploading} className="lm-outline-button">{uploading ? "Indexing..." : "Browse files"}</button>
               </div>
               {documentError && <div className="lm-error" role="alert">{documentError}</div>}
               {uploadNotice && <div className="lm-notice" role="status">{uploadNotice}<button type="button" aria-label="Dismiss upload notice" onClick={() => setUploadNotice(null)}>×</button></div>}
               <div className="lm-files-panel">
-                <div className="lm-section-header"><div><h2>Your Files</h2><p>{visibleDocuments.length} of {documents.length} documents</p></div><label className="lm-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="Search File Names" aria-label="Search File Names" value={documentSearch} onChange={(event) => setDocumentSearch(event.target.value)} /></label></div>
-                <div className="lm-filters" aria-label="Filter File Type">
-                  {["all", "pdf", "docx", "txt", "md"].map((type) => <button type="button" key={type} aria-pressed={fileTypeFilter === type} className={fileTypeFilter === type ? "active" : ""} onClick={() => setFileTypeFilter(type)}>{type === "all" ? "All Files" : type.toUpperCase()}</button>)}
+                <div className="lm-section-header"><div><h2>Indexed files</h2><p>{visibleDocuments.length} of {documents.length} {documents.length === 1 ? "file" : "files"}</p></div><label className="lm-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="Search filenames" aria-label="Search filenames" value={documentSearch} onChange={(event) => setDocumentSearch(event.target.value)} /></label></div>
+                <div className="lm-filters" aria-label="Filter by file type">
+                  {["all", "pdf", "docx", "txt", "md"].map((type) => <button type="button" key={type} aria-pressed={fileTypeFilter === type} className={fileTypeFilter === type ? "active" : ""} onClick={() => setFileTypeFilter(type)}>{type === "all" ? "All files" : type.toUpperCase()}</button>)}
                 </div>
-                <div className="lm-file-table" role="table" aria-label="Indexed Documents">
-                  <div className="lm-file-row lm-file-thead" role="row"><span role="columnheader">Name</span><span role="columnheader">Type</span><span role="columnheader">Indexed Content</span><span role="columnheader">Actions</span></div>
-                  {documentsLoading ? <div className="lm-table-empty" role="status">Loading Your Library...</div> :
-                   visibleDocuments.length === 0 ? <div className="lm-table-empty"><strong>{documents.length === 0 ? "Your Library Is Empty" : "No Matching Files"}</strong><p>{documents.length === 0 ? "Add A Document Above To Start Exploring." : "Try A Different Search Or File Type."}</p></div> :
+                <div className="lm-file-table" role="table" aria-label="Indexed documents">
+                  <div className="lm-file-row lm-file-thead" role="row"><span role="columnheader">Name</span><span role="columnheader">Type</span><span role="columnheader">Passages</span><span role="columnheader">Actions</span></div>
+                  {documentsLoading ? <div className="lm-table-empty" role="status">Loading documents…</div> :
+                   visibleDocuments.length === 0 ? <div className="lm-table-empty"><strong>{documents.length === 0 ? "No indexed documents" : "No matching files"}</strong><p>{documents.length === 0 ? "Upload a file to start asking questions" : "Try a different search or file type"}</p></div> :
                    visibleDocuments.map((document) => (
                      <div className="lm-file-row" role="row" key={document.document_id}>
-                       <div className="lm-file-name" role="cell"><span className="lm-file-icon">{document.filename.split(".").pop()?.toUpperCase().slice(0, 4) || "FILE"}</span><div><strong title={document.filename}>{document.filename}</strong><small>Ready For Questions</small></div></div>
+                       <div className="lm-file-name" role="cell"><span className="lm-file-icon">{document.filename.split(".").pop()?.toUpperCase().slice(0, 4) || "FILE"}</span><div><strong title={document.filename}>{document.filename}</strong></div></div>
                        <span className="lm-type" role="cell">{document.filename.split(".").pop()?.toUpperCase() || "FILE"}</span>
-                       <span className="lm-chunks" role="cell">{document.chunks} passages</span>
+                       <span className="lm-chunks" role="cell">{document.chunks}<span className="lm-chunk-unit"> {document.chunks === 1 ? "passage" : "passages"}</span></span>
                        <div className="lm-file-actions" role="cell">
-                         <button type="button" onClick={() => { setSelectedDocumentId(document.document_id); setActiveView("research"); setQuestion(""); }} aria-label={"Ask about " + document.filename}>Ask Questions ↗</button>
+                         <button type="button" onClick={() => { setSelectedDocumentId(document.document_id); setActiveView("research"); setQuestion(""); }} aria-label={"Ask about " + document.filename}>Ask about file</button>
                          <button type="button" className="lm-delete" onClick={() => void deleteDocument(document.document_id)} disabled={deletingDocumentId === document.document_id} aria-label={"Delete " + document.filename}>{deletingDocumentId === document.document_id ? "..." : "Delete"}</button>
                        </div>
                      </div>
@@ -769,15 +773,15 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
           )}
 
           {activeView === "history" && (
-            <section className="lm-view lm-history" aria-label="Conversation History">
-              <div className="lm-page-header"><div><p className="lm-overline">Your Research Archive</p><h1>Conversations</h1><p>Find, Continue And Organize Your Saved Research Threads.</p></div><button type="button" className="lm-primary-button" disabled={conversationControlsDisabled} onClick={() => void createConversation()}>+ New Conversation</button></div>
+            <section className="lm-view lm-history" aria-label="Conversation history">
+              <div className="lm-page-header"><div><h1>Conversations</h1><p>Reopen, rename or archive saved research</p></div><button type="button" className="lm-primary-button" disabled={conversationControlsDisabled} onClick={() => void createConversation()}>+ New conversation</button></div>
               <div className="lm-history-panel">
-                <div className="lm-section-header"><div><h2>{showArchived ? "Archived Conversations" : "Recent Conversations"}</h2><p>{visibleConversations.length} threads</p></div><div className="lm-history-tools"><label className="lm-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Find A Conversation" placeholder="Search Conversations" value={conversationSearch} onChange={(event) => setConversationSearch(event.target.value)} /></label><button type="button" className="lm-outline-button" onClick={() => setShowArchived((v) => !v)}>{showArchived ? "Show Active" : "Archived"}</button></div></div>
+                <div className="lm-section-header"><div><h2>{showArchived ? "Archived conversations" : "Recent conversations"}</h2><p>{visibleConversations.length} threads</p></div><div className="lm-history-tools"><label className="lm-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Find a conversation" placeholder="Search conversations" value={conversationSearch} onChange={(event) => setConversationSearch(event.target.value)} /></label><button type="button" className="lm-outline-button" onClick={() => setShowArchived((v) => !v)}>{showArchived ? "Show active" : "Archived"}</button></div></div>
                 {conversationError && <div className="lm-error" role="alert">{conversationError}</div>}
-                {conversationsLoading ? <div className="lm-table-empty">Loading Conversations...</div> : visibleConversations.length === 0 ? <div className="lm-table-empty"><strong>No Matching Conversations</strong><p>Your Conversations Will Appear Here.</p></div> : visibleConversations.map((conversation) => (
+                {conversationsLoading ? <div className="lm-table-empty">Loading conversations…</div> : visibleConversations.length === 0 ? <div className="lm-table-empty"><strong>No matching conversations</strong><p>Saved conversations appear here</p></div> : visibleConversations.map((conversation) => (
                   <article className="lm-thread" key={conversation.id}>
                     <button type="button" className="lm-thread-open" disabled={conversationControlsDisabled} onClick={() => void openConversation(conversation.id)}>
-                      <span className="lm-thread-icon">▤</span><span><strong>{conversation.title}</strong><small>{conversation.message_count} messages · {new Date(conversation.updated_at).toLocaleDateString()}</small></span><span className="lm-thread-arrow">↗</span>
+                      <span className="lm-thread-icon">▤</span><span><strong>{conversation.title}</strong><small>{conversation.message_count} messages · {new Date(conversation.updated_at).toLocaleDateString()}</small></span>
                     </button>
                     <div className="lm-thread-actions">
                       {!conversation.is_archived && <button type="button" disabled={conversationControlsDisabled} onClick={() => void renameConversation(conversation)}>Rename</button>}
@@ -786,41 +790,74 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
                     </div>
                   </article>
                 ))}
-                {!conversationsLoading && conversationNextCursor && <button className="lm-load-more" type="button" onClick={() => void loadMoreConversations()} disabled={loadingMoreConversations || conversationControlsDisabled}>{loadingMoreConversations ? "Loading..." : "Load More Conversations"}</button>}
+                {!conversationsLoading && conversationNextCursor && <button className="lm-load-more" type="button" onClick={() => void loadMoreConversations()} disabled={loadingMoreConversations || conversationControlsDisabled}>{loadingMoreConversations ? "Loading..." : "Load more conversations"}</button>}
               </div>
             </section>
           )}
 
           {activeView === "research" && (
-            <section className="lm-view lm-research" aria-label="Document Research">
-              <div className="lm-page-header lm-research-header"><div><p className="lm-overline">Ask &amp; Verify / Research</p><h1>Research</h1><p>Explore Your Material And Inspect The Passages Behind Each Answer.</p></div><button type="button" className="lm-outline-button" disabled={conversationControlsDisabled} onClick={() => void createConversation()}>+ New Thread</button></div>
-              <div className="lm-scope-toolbar"><label htmlFor="lm-document-scope">Source Collection</label><select id="lm-document-scope" value={selectedDocumentId ?? ""} onChange={(event) => setSelectedDocumentId(event.target.value || null)}><option value="">All Documents</option>{documents.map((doc) => <option value={doc.document_id} key={doc.document_id}>{doc.filename}</option>)}</select><span>{selectedDocument ? "Questions Are Limited To This Document" : "Search Across Your Indexed Library"}</span></div>
+            <section className="lm-view lm-research" aria-label="Document research">
+              <div className="lm-page-header lm-research-header"><div><h1>Research</h1><p>Ask questions and read the passages behind each answer</p></div><button type="button" className="lm-outline-button" disabled={conversationControlsDisabled} onClick={() => void createConversation()}>+ New thread</button></div>
+              <div className="lm-scope-toolbar"><label htmlFor="lm-document-scope">Search in</label><select id="lm-document-scope" value={selectedDocumentId ?? ""} onChange={(event) => setSelectedDocumentId(event.target.value || null)}><option value="">All documents</option>{documents.map((doc) => <option value={doc.document_id} key={doc.document_id}>{doc.filename}</option>)}</select></div>
               <div className="lm-research-grid">
-                <section className="lm-answer-panel" aria-label="Question And Answer">
-                  <div className="lm-answer-header"><div><small>Active Thread</small><h2>{activeConversation?.title ?? "New Research"}</h2></div><span>{messages.length} messages</span></div>
-                  {messagesLoading ? <div className="lm-answer-empty" role="status">Opening Conversation...</div> :
+                <section className="lm-answer-panel" aria-label="Question and answer">
+                  <div className="lm-answer-header"><div><h2>{activeConversation?.title ?? "New thread"}</h2></div><span>{messages.length} messages</span></div>
+                  {messagesLoading ? <div className="lm-answer-empty" role="status">Opening conversation…</div> :
                     messages.length === 0 ? (
-                      <div className="lm-answer-empty"><span className="lm-answer-empty-icon" aria-hidden="true">⌕</span><h2>Start With A Question.</h2><p>Summarize A File, Explore A Concept Or Compare Two Ideas. The Source Passages Appear Alongside Each Answer.</p><div className="lm-starter-prompts"><button type="button" onClick={() => setQuestion("Summarize the document.")}>Summarize The Document ↗</button><button type="button" onClick={() => setQuestion("What are the key topics covered?")}>Find Key Topics ↗</button></div></div>
-                    ) : <div className="lm-answer-messages">{messages.map((message) => <article className={"lm-answer-message " + (message.role === "user" ? "is-user" : "is-assistant")} key={message.id}><div className="lm-message-author">{message.role === "user" ? "YOU ASKED" : "LOCALMIND"}</div><div className="lm-message-text">{message.status === "failed" && !message.content ? "This Answer Could Not Be Generated." : message.content}</div>{message.role === "assistant" && message.status === "complete" && <button type="button" className="lm-copy" onClick={() => void copyText(message.content)}>Copy Answer</button>}{message.status === "failed" && <span className="lm-message-failed">Generation Failed</span>}</article>)}{isLoading && <div className="lm-thinking" role="status">Researching Your Documents...</div>}<div ref={messagesEndRef} aria-hidden="true" /></div>}
+                      <div className="lm-answer-empty"><h2>Ask about your documents</h2><p>Choose a starting question or write your own</p><div className="lm-starter-prompts"><button type="button" onClick={() => setQuestion("Summarize the document.")}>Summarize the document</button><button type="button" onClick={() => setQuestion("What are the key topics covered?")}>Find key topics</button></div></div>
+                    ) : (
+                      <div className="lm-answer-messages">
+                        {messages.map((message) => (
+                          <article className={`lm-answer-message is-${message.role}`} key={message.id}>
+                            <div className="lm-message-author">{message.role === "user" ? "You" : "LocalMind"}</div>
+                            <div className="lm-message-text">
+                              {message.status === "failed" && !message.content
+                                ? "Could not generate an answer"
+                                : message.content.split(/(\[\d+\])/).map((part, index) => {
+                                  const source = message.sources?.find((item) => item.citation === part);
+                                  return source ? (
+                                    <button
+                                      key={index}
+                                      type="button"
+                                      className="lm-citation"
+                                      disabled={sourcePreviewLoading}
+                                      aria-label={`Read source ${part} from ${source.filename}`}
+                                      onClick={() => void previewSource(source)}
+                                    >
+                                      {part}
+                                    </button>
+                                  ) : part;
+                                })}
+                            </div>
+                            {message.role === "assistant" && message.status === "complete" && (
+                              <button type="button" className="lm-copy" onClick={() => void copyText(message.content)}>Copy answer</button>
+                            )}
+                            {message.status === "failed" && <span className="lm-message-failed">Generation failed</span>}
+                          </article>
+                        ))}
+                        {isLoading && <div className="lm-thinking" role="status">Searching your documents…</div>}
+                        <div ref={messagesEndRef} aria-hidden="true" />
+                      </div>
+                    )}
                   {error && <div className="lm-error" role="alert">{error}</div>}
-                  <form className="lm-composer" onSubmit={sendMessage}><textarea aria-label="Ask A Question About Your Documents" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask A Question About Your Documents..." rows={2} disabled={isLoading || messagesLoading} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (question.trim() && !isLoading && !messagesLoading) event.currentTarget.form?.requestSubmit(); } }} /><div><small>Enter To Ask · Shift + Enter For A New Line</small><button className="lm-primary-button" type="submit" disabled={!question.trim() || isLoading || messagesLoading}>{isLoading ? "Working..." : "Ask Question ↗"}</button></div></form>
-                  {copyNotice && <div className="lm-notice" role="status">{copyNotice}<button type="button" onClick={() => setCopyNotice(null)}>×</button></div>}
+                  <form className="lm-composer" onSubmit={sendMessage}><textarea aria-label="Ask a question about your documents" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask a question" rows={2} disabled={isLoading || messagesLoading} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (question.trim() && !isLoading && !messagesLoading) event.currentTarget.form?.requestSubmit(); } }} /><div><small><kbd>Enter</kbd> to ask · <kbd>Shift + Enter</kbd> for a new line</small><button className="lm-primary-button" type="submit" disabled={!question.trim() || isLoading || messagesLoading}>{isLoading ? "Working…" : "Ask question"}</button></div></form>
+                  {copyNotice && <div className="lm-notice" role="status">{copyNotice}<button type="button" aria-label="Dismiss copy notice" onClick={() => setCopyNotice(null)}>×</button></div>}
                 </section>
-                <aside className="lm-evidence-panel" aria-label="Source Evidence">
-                  <div className="lm-evidence-header"><div><small>References</small><h2>Source Evidence</h2><p>{evidenceSources.length} Passages From The Latest Answer</p></div><button type="button" aria-label={evidencePanelCollapsed ? "Expand Sources" : "Collapse Sources"} aria-expanded={!evidencePanelCollapsed} onClick={() => setEvidencePanelCollapsed((v) => !v)}>{evidencePanelCollapsed ? "+" : "−"}</button></div>
+                <aside className="lm-evidence-panel" aria-label="Sources">
+                  <div className="lm-evidence-header"><div><h2>Sources</h2><p>{evidenceSources.length} {evidenceSources.length === 1 ? "passage" : "passages"}</p></div><button type="button" aria-label={evidencePanelCollapsed ? "Expand sources" : "Collapse sources"} aria-expanded={!evidencePanelCollapsed} onClick={() => setEvidencePanelCollapsed((v) => !v)}>{evidencePanelCollapsed ? "+" : "−"}</button></div>
                   {!evidencePanelCollapsed && <div className="lm-evidence-body">
-                    {sourcePreviewLoading && <p role="status">Loading Source Passage...</p>}
+                    {sourcePreviewLoading && <p role="status">Loading passage…</p>}
                     {sourcePreviewError && <p role="alert" className="lm-error">{sourcePreviewError}</p>}
-                    {sourcePreview && <section className="lm-source-preview"><div><strong>{sourcePreview.filename}</strong><button type="button" onClick={() => setSourcePreview(null)}>Close</button></div><small>Passage {sourcePreview.chunk_id}</small><p>{sourcePreview.text}</p><button type="button" className="lm-outline-button" onClick={() => void copyText(sourcePreview.text)}>Copy Passage</button></section>}
-                    {evidenceSources.length === 0 ? <div className="lm-evidence-empty"><span aria-hidden="true">▤</span><strong>Evidence, Not Guesswork.</strong><p>Retrieved Source Passages Will Appear Here After Your Question.</p></div> :
-                    evidenceSources.map((source, index) => <article className="lm-evidence-item" key={source.document_id + "-" + source.chunk_id + "-" + index}><span className="lm-citation">{source.citation}</span><div><strong title={source.filename}>{source.filename}</strong><small>Passage {source.chunk_id}</small><button type="button" onClick={() => void previewSource(source)}>Read Original Passage ↗</button></div></article>)}
+                    {sourcePreview && <section ref={sourcePreviewRef} tabIndex={-1} aria-label="Source passage" className="lm-source-preview"><div><strong><span className="lm-citation">{sourcePreview.citation}</span> {sourcePreview.filename}</strong><button type="button" onClick={() => setSourcePreview(null)}>Close</button></div><small>Passage {sourcePreview.chunk_id}</small><p>{sourcePreview.text}</p><button type="button" className="lm-outline-button" onClick={() => void copyText(sourcePreview.text)}>Copy passage</button></section>}
+                    {evidenceSources.length === 0 ? <div className="lm-evidence-empty"><strong>No passages yet</strong><p>Passages from the latest sourced answer appear here</p></div> :
+                    evidenceSources.map((source, index) => <article className="lm-evidence-item" key={source.document_id + "-" + source.chunk_id + "-" + index}><span className="lm-citation">{source.citation}</span><div><strong title={source.filename}>{source.filename}</strong><small>Passage {source.chunk_id}</small><button type="button" disabled={sourcePreviewLoading} onClick={() => void previewSource(source)}>Read passage</button></div></article>)}
                   </div>}
                 </aside>
               </div>
             </section>
           )}
         </div>
-        <footer className="lm-footer"><span>LocalMind · Private Knowledge Workspace</span><span>Documents First. Answers With Context.</span></footer>
+
         <input ref={fileInputRef} type="file" className="lm-hidden-file" accept=".pdf,.docx,.txt,.md" onChange={handleFileChange} />
       </section>
     </main>
@@ -874,98 +911,50 @@ export default function Home() {
     </main>
   );
   if (!authenticated) return (
-    <main className="auth-shell auth-reading-desk">
-      <div className="auth-page-inner">
-        <header className="auth-header">
-          <div className="brand-lockup">
-            <span className="brand-mark" aria-hidden="true">M<span className="brand-mark-detail">/</span></span>
-            <span>LocalMind<span className="brand-mark-subtle"> / The Reading Desk</span></span>
-          </div>
-          <span className="auth-header-label"><span className="status-dot" /> PRIVATE. LOCAL. YOURS.</span>
-        </header>
-
-        <div className="auth-layout">
-          <section className="auth-story" aria-label="About LocalMind">
-            <div className="auth-editorial-header">
-              <p className="auth-kicker"><span>01 /</span> A HOME FOR YOUR KNOWLEDGE</p>
-              <h1>Less Searching.<br /><em>More Finding.</em></h1>
-              <p className="auth-story-description">
-                A Calm Place To Read Across Your Documents, Ask Better Questions
-                And Follow Every Answer Back To Its Source.
-              </p>
-            </div>
-            <div className="auth-document-preview" aria-label="Illustration of the LocalMind document reading workflow">
-              <div className="auth-preview-head">
-                <span>The Reading Desk</span>
-                <span>Anatomy Of An Answer / 01</span>
-              </div>
-              <div className="auth-preview-paper">
-                <div className="auth-preview-paper-heading">
-                  <span className="auth-preview-file-icon" aria-hidden="true">D</span>
-                  <div><span>Your Library</span><strong>Notes On The Things That Matter.</strong></div>
-                  <span className="auth-preview-page-number">01—03</span>
-                </div>
-                <p className="auth-preview-label">A Question Worth Asking</p>
-                <h2>What Does The Document<br />Actually Say?</h2>
-                <div className="auth-preview-rules" aria-hidden="true">
-                  <span /><span /><span />
-                </div>
-                <div className="auth-preview-quote">
-                  <span className="auth-preview-quote-mark" aria-hidden="true">“</span>
-                  <p>Answers Grounded In Your Documents, With The Passages Beside Them.</p>
-                  <span className="auth-preview-citation">Source / 001</span>
-                </div>
-              </div>
-              <div className="auth-preview-bottom"><span>Read</span><span>Question</span><span>Trace</span></div>
-            </div>
-            <div className="auth-steps" aria-label="How LocalMind Works">
-              <div><span>01</span><div><strong>Collect</strong><p>PDF, Word, Markdown And Plain Text.</p></div></div>
-              <div><span>02</span><div><strong>Explore</strong><p>Ask Questions And Connect Ideas.</p></div></div>
-              <div><span>03</span><div><strong>Verify</strong><p>Inspect The Original Passages.</p></div></div>
-            </div>
-          </section>
-
-          <section className="auth-signin-zone" aria-labelledby="auth-title">
-            <div className="auth-signin-topline"><span>Your Private Workspace</span><span>Access / 01</span></div>
-            <div className="auth-card">
-              <div className="auth-card-icon" aria-hidden="true">M<span>/</span></div>
-              <p className="eyebrow">Welcome Back</p>
-              <h2 id="auth-title">Make Yourself<br /><em>At Home.</em></h2>
-              <p className="auth-card-description">
-                Sign In To Continue Your Research, Documents And Conversations.
-              </p>
-              <form onSubmit={(event) => void signIn(event)}>
-                <label htmlFor="localmind-password">Administrator Password</label>
-                <input
-                  id="localmind-password"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="Enter Your Password"
-                  required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  aria-invalid={Boolean(loginError)}
-                  aria-describedby={loginError ? "auth-error" : undefined}
-                />
-                {loginError && <div id="auth-error" className="auth-error" role="alert">{loginError}</div>}
-                <button type="submit" className="auth-submit" disabled={loggingIn || !password.trim()}>
-                  <span>{loggingIn ? "Verifying Access…" : "Open Your Desk"}</span><span aria-hidden="true">↗</span>
-                </button>
-              </form>
-              <div className="auth-card-foot">
-                <span className="auth-privacy-mark" aria-hidden="true">●</span>
-                Self-Hosted. Your Files Stay In Your Environment.
-              </div>
-            </div>
-            <p className="auth-signin-note">A Personal Space For Thoughtful Work.</p>
-          </section>
+    <main className="lm-login">
+      <section className="lm-login-access" aria-labelledby="auth-title">
+        <div className="lm-brand"><span className="lm-brand-symbol" aria-hidden="true">M<span>/</span></span>LocalMind</div>
+        <div className="lm-login-card">
+          <h1 id="auth-title">Sign in</h1>
+          <p>Access your documents and saved research</p>
+          <form onSubmit={(event) => void signIn(event)}>
+            <label htmlFor="localmind-password">Administrator password</label>
+            <input
+              id="localmind-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-invalid={Boolean(loginError)}
+              aria-describedby={loginError ? "auth-error" : undefined}
+            />
+            {loginError && <div id="auth-error" className="lm-error" role="alert">{loginError}</div>}
+            <button type="submit" className="lm-primary-button" disabled={loggingIn || !password.trim()}>
+              {loggingIn ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
         </div>
+        <p className="lm-login-privacy"><span className="lm-local-indicator" aria-hidden="true" /> Your files stay on this server</p>
+      </section>
 
-        <footer className="auth-footer">
-          <span>LocalMind / The Reading Desk</span>
-          <span>Documents In. Clarity Out.</span>
-        </footer>
-      </div>
+      <section className="lm-login-story" aria-labelledby="lm-intro-title">
+        <div className="lm-login-intro">
+          <h2 id="lm-intro-title">Read across your files</h2>
+          <p>Ask a question and follow the answer back to the original passage.</p>
+          <figure className="lm-example">
+            <figcaption>Example from LocalMind</figcaption>
+            <div className="lm-example-answer">
+              <strong>When is the reading room open?</strong>
+              <p>Tuesday through Friday, from 10 am to 4 pm. <span className="lm-citation">[1]</span></p>
+            </div>
+            <div className="lm-example-source">
+              <div><span className="lm-citation">[1]</span> Visitor guide.pdf</div>
+              <blockquote>“The reading room is open Tuesday through Friday, 10 am to 4 pm.”</blockquote>
+            </div>
+          </figure>
+        </div>
+      </section>
     </main>
   );
   return <Workspace onLogout={() => void signOut()} />;
