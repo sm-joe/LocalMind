@@ -30,7 +30,10 @@ ENV NODE_ENV=production \
 
 # Create non-root user and remove npm/npx from runtime image.
 RUN apk update && apk upgrade \
-    && apk add --no-cache 'zlib>=1.3.2-r1' \
+    && apk add --no-cache \
+        'busybox>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
+        'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+        'zlib>=1.3.2-r1' \
     && addgroup -S -g 10001 localrag \
     && adduser -S -u 10001 -G localrag -H -D localrag \
     && rm -rf /usr/local/lib/node_modules/npm \
